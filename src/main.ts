@@ -158,6 +158,13 @@ import type {
 } from "./engine";
 import { createSfxPlayer } from "./audio/sfx";
 import type { SfxPlayer } from "./audio/sfx";
+import {
+  createBgmPlayer,
+  loadAudioPrefs,
+  resolveBgmTrack,
+  saveAudioPrefs,
+} from "./audio/bgm";
+import type { BgmPlayer } from "./audio/bgm";
 import { createPointerController } from "./input/pointerController";
 import type { PointerController } from "./input/pointerController";
 import { loadAssetStore } from "./render/assetLoader";
@@ -340,6 +347,7 @@ interface AppState {
   loadError: string | null;
   loadProgress: { loaded: number; total: number };
   sfx: SfxPlayer;
+  bgm: BgmPlayer;
   pointer: PointerController | null;
   // 局外存档与大厅状态
   metaSave: MetaSaveData;
@@ -349,7 +357,7 @@ interface AppState {
   pokedexFilter: PokedexElementFilter;
   pokedexPage: number;
   hoveredStarterId: string | null;
-  hoveredMenuButton: "start" | "metaTree" | "pokedex" | "stageSelect" | "elementPool" | "backup" | null;
+  hoveredMenuButton: "start" | "metaTree" | "pokedex" | "stageSelect" | "elementPool" | "backup" | "bgm" | "sfx" | null;
   hoveredElementPoolEl: ElementType | null;
   hoveredElementPoolAction: "close" | "confirm" | null;
   hoveredStageMapId: StageMapId | null;
@@ -1046,6 +1054,46 @@ function startNewRunFromMeta(app: AppState): void {
     subtitle: `编队上限 ${app.enhancements.commandLimit} · 初始水晶 ${app.crystalState.crystals} · 每波轻推 ×${app.enhancements.nudgesPerWave}${poolNote}`,
     accentColor: STAGE_MAPS[app.activeMapId].accentColor,
     duration: pool.usedSelection ? 3.2 : 2.5,
+  });
+}
+
+function syncBgm(app: AppState): void {
+  const wave = getCurrentWave(app.run);
+  const resolved = resolveBgmTrack({
+    screen: app.screen,
+    mapId: app.activeMapId,
+    phase: app.run.phase,
+    isBossWave: wave.isBossWave === true,
+    paused: app.paused,
+  });
+  app.bgm.setTrack(resolved.track);
+  app.bgm.setMood(resolved.mood);
+}
+
+function toggleBgmMuted(app: AppState): void {
+  const next = !app.bgm.isMuted();
+  app.bgm.setMuted(next);
+  saveAudioPrefs({ bgmMuted: next, sfxMuted: app.sfx.isMuted() });
+  if (!next) {
+    syncBgm(app);
+    app.bgm.ensureStarted();
+  }
+  app.sfx.play("ui_tap");
+}
+
+function toggleSfxMuted(app: AppState): void {
+  const next = !app.sfx.isMuted();
+  app.sfx.setMuted(next);
+  saveAudioPrefs({ bgmMuted: app.bgm.isMuted(), sfxMuted: next });
+  if (!next) {
+    app.sfx.play("ui_tap");
+  }
+}
+
+function unlockAudio(app: AppState): void {
+  void app.sfx.unlock().then(() => {
+    syncBgm(app);
+    app.bgm.ensureStarted();
   });
 }
 
@@ -3215,6 +3263,14 @@ function handleMenuTap(app: AppState, x: number, y: number): void {
       app.sfx.play("ui_tap");
       return;
     }
+    if (hits.startMenu.bgmButton && pointInRect(hits.startMenu.bgmButton, x, y)) {
+      toggleBgmMuted(app);
+      return;
+    }
+    if (hits.startMenu.sfxButton && pointInRect(hits.startMenu.sfxButton, x, y)) {
+      toggleSfxMuted(app);
+      return;
+    }
     for (const card of hits.startMenu.starterCards) {
       if (pointInRect(card.rect, x, y)) {
         if (card.unlocked) {
@@ -3450,9 +3506,12 @@ function handleTap(app: AppState, x: number, y: number): void {
       app.pointer?.emit({ type: "pause" });
       return;
     }
+    if (isPointInHudRect(hits.topHud.bgmButton, x, y)) {
+      toggleBgmMuted(app);
+      return;
+    }
     if (isPointInHudRect(hits.topHud.muteButton, x, y)) {
-      app.sfx.setMuted(!app.sfx.isMuted());
-      app.sfx.play("ui_tap");
+      toggleSfxMuted(app);
       return;
     }
     if (isPointInHudRect(hits.topHud.restartButton, x, y)) {
@@ -3539,9 +3598,10 @@ function handleTap(app: AppState, x: number, y: number): void {
   if (hits.topHud && isPointInHudRect(hits.topHud.bar, x, y)) {
     if (isPointInHudRect(hits.topHud.pauseButton, x, y)) {
       app.pointer?.emit({ type: "pause" });
+    } else if (isPointInHudRect(hits.topHud.bgmButton, x, y)) {
+      toggleBgmMuted(app);
     } else if (isPointInHudRect(hits.topHud.muteButton, x, y)) {
-      app.sfx.setMuted(!app.sfx.isMuted());
-      app.sfx.play("ui_tap");
+      toggleSfxMuted(app);
     } else if (isPointInHudRect(hits.topHud.restartButton, x, y)) {
       if (app.timeSec <= app.restartConfirmUntilSec) {
         app.restartConfirmUntilSec = 0;
@@ -3980,7 +4040,7 @@ function handleLongPress(app: AppState, x: number, y: number): void {
 }
 
 function handleInputAction(app: AppState, action: InputAction): void {
-  void app.sfx.unlock();
+  unlockAudio(app);
 
   switch (action.type) {
     case "tap":
@@ -4199,6 +4259,10 @@ function handlePointerHover(app: AppState, x: number, y: number): void {
         app.hoveredMenuButton = "pokedex";
       } else if (app.hits.startMenu.backupButton && pointInRect(app.hits.startMenu.backupButton, x, y)) {
         app.hoveredMenuButton = "backup";
+      } else if (app.hits.startMenu.bgmButton && pointInRect(app.hits.startMenu.bgmButton, x, y)) {
+        app.hoveredMenuButton = "bgm";
+      } else if (app.hits.startMenu.sfxButton && pointInRect(app.hits.startMenu.sfxButton, x, y)) {
+        app.hoveredMenuButton = "sfx";
       }
       for (const card of app.hits.startMenu.starterCards) {
         if (pointInRect(card.rect, x, y)) {
@@ -4430,6 +4494,7 @@ function handlePointerHover(app: AppState, x: number, y: number): void {
 
 function update(app: AppState, dt: number): void {
   app.timeSec += dt;
+  syncBgm(app);
   if (app.screen !== "game") {
     return;
   }
@@ -4906,6 +4971,8 @@ function renderMenu(app: AppState): void {
     bestEndlessWave: metaSave.bestEndlessWave ?? 0,
     hoveredStarterId: app.hoveredStarterId,
     hoveredButton: app.hoveredMenuButton,
+    bgmMuted: app.bgm.isMuted(),
+    sfxMuted: app.sfx.isMuted(),
     timeSec: app.timeSec,
   });
 
@@ -5268,6 +5335,7 @@ function renderGame(app: AppState): void {
     phase: app.spinningTimer > 0 ? "spinning" : run.phase,
     paused: app.paused,
     muted: app.sfx.isMuted(),
+    bgmMuted: app.bgm.isMuted(),
     spinsThisWave: run.spinsThisWave,
     timeSec: app.timeSec,
   });
@@ -5657,7 +5725,7 @@ function startLoop(app: AppState): void {
 
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {
-      void app.sfx.unlock();
+      unlockAudio(app);
       app.hiddenBgAdvancedSec += advanceBackgroundSimulation(app, 12.0);
       app.lastFrameNow = performance.now();
       if (app.hiddenBgAdvancedSec >= 1.0 && app.screen === "game") {
@@ -5694,6 +5762,9 @@ async function boot(): Promise<void> {
   }
 
   const metaSave = loadMetaSave();
+  const audioPrefs = loadAudioPrefs();
+  const sfx = createSfxPlayer({ volume: 0.7, muted: audioPrefs.sfxMuted });
+  const bgm = createBgmPlayer(sfx, { volume: 0.75, muted: audioPrefs.bgmMuted });
   const initialSeed = (Date.now() >>> 0) || 1;
   const baseDefault = createNewRun(1).slotConfig;
 
@@ -5704,7 +5775,8 @@ async function boot(): Promise<void> {
     pixelSheets: null,
     loadError: null,
     loadProgress: { loaded: 0, total: 446 },
-    sfx: createSfxPlayer({ volume: 0.7 }),
+    sfx,
+    bgm,
     pointer: null,
     metaSave,
     screen: "menu",
@@ -5887,10 +5959,13 @@ async function boot(): Promise<void> {
   });
 
   canvas.addEventListener("pointerdown", () => {
-    void app.sfx.unlock();
+    unlockAudio(app);
   });
   window.addEventListener("touchend", () => {
-    void app.sfx.unlock();
+    unlockAudio(app);
+  }, { passive: true });
+  window.addEventListener("keydown", () => {
+    unlockAudio(app);
   }, { passive: true });
 
   canvas.addEventListener("pointermove", (ev: PointerEvent) => {

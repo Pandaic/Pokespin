@@ -921,6 +921,10 @@ export interface StartMenuHitBoxes {
   elementPoolButton?: UiRect | null;
   /** 存档备份 / 恢复弹窗入口（iOS PWA 防丢保护） */
   backupButton?: UiRect | null;
+  /** 大厅背景音乐开关按钮 */
+  bgmButton?: UiRect | null;
+  /** 大厅音效开关按钮 */
+  sfxButton?: UiRect | null;
   starterCards: StarterCardHit[];
 }
 
@@ -956,7 +960,11 @@ export interface StartMenuViewModel {
   /** 悬停高亮的御三家物种 ID（纯视觉，可选） */
   hoveredStarterId?: string | null;
   /** 悬停高亮的主按钮（纯视觉，可选） */
-  hoveredButton?: "start" | "metaTree" | "pokedex" | "stageSelect" | "elementPool" | "backup" | null;
+  hoveredButton?: "start" | "metaTree" | "pokedex" | "stageSelect" | "elementPool" | "backup" | "bgm" | "sfx" | null;
+  /** 背景音乐是否静音 */
+  bgmMuted?: boolean;
+  /** 音效是否静音 */
+  sfxMuted?: boolean;
   /** 呼吸 / 闪烁动画累计时间（秒），默认 0 */
   timeSec?: number;
 }
@@ -1429,6 +1437,8 @@ export function drawStartMenu(
   const metaTreeButton: UiRect = { x: 216, y: 582, w: 240, h: 52 };
   const pokedexButton: UiRect = { x: 824, y: 582, w: 240, h: 52 };
   const backupButton: UiRect = { x: 1082, y: 582, w: 158, h: 52 };
+  const bgmButton: UiRect = { x: 40, y: 582, w: 74, h: 52 };
+  const sfxButton: UiRect = { x: 122, y: 582, w: 74, h: 52 };
 
   const panel: UiRect = { x: 64, y: 186, w: 1152, h: 364 };
   const starterCards: StarterCardHit[] = [];
@@ -1725,6 +1735,100 @@ export function drawStartMenu(
     );
     drawLobbyPrimaryButton(ctx, store, startRunButton, vm.hoveredButton === "start", timeSec);
 
+    // 左下角「音乐」「音效」独立开关按钮（GBA 像素风格）
+    const drawAudioLobbyButton = (
+      rect: UiRect,
+      kind: "bgm" | "sfx",
+      isMuted: boolean,
+      hovered: boolean
+    ): void => {
+      if (hovered) {
+        strokeRoundRect(
+          ctx,
+          rect.x - 3,
+          rect.y - 3,
+          rect.w + 6,
+          rect.h + 6,
+          12,
+          3,
+          COLORS.goldLight
+        );
+      }
+      const onFill = kind === "bgm" ? "#0F766E" : "#0369A1";
+      const onLight = kind === "bgm" ? "#2DD4BF" : "#38BDF8";
+      const onDark = kind === "bgm" ? "#115E59" : "#075985";
+      pixelPanel(ctx, rect.x, rect.y, rect.w, rect.h, {
+        fill: isMuted ? "#334155" : onFill,
+        light: isMuted ? "#64748B" : onLight,
+        dark: isMuted ? "#1E293B" : onDark,
+        outline: OUTLINE,
+        outlineWidth: 4,
+        shadow: 4,
+      });
+      const icx = rect.x + rect.w / 2;
+      const icy = rect.y + 18;
+      ctx.save();
+      ctx.fillStyle = isMuted ? "#CBD5E1" : COLORS.white;
+      ctx.strokeStyle = isMuted ? "#CBD5E1" : COLORS.white;
+      if (kind === "bgm") {
+        ctx.beginPath();
+        ctx.ellipse(icx - 4.5, icy + 4, 3.2, 2.4, -0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(icx + 4.5, icy + 2.5, 3.2, 2.4, -0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(icx - 1.5, icy + 3.5);
+        ctx.lineTo(icx - 1.5, icy - 6);
+        ctx.lineTo(icx + 7.5, icy - 7.5);
+        ctx.lineTo(icx + 7.5, icy + 2);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(icx - 7.5, icy - 2.5);
+        ctx.lineTo(icx - 4, icy - 2.5);
+        ctx.lineTo(icx + 0.5, icy - 6);
+        ctx.lineTo(icx + 0.5, icy + 6);
+        ctx.lineTo(icx - 4, icy + 2.5);
+        ctx.lineTo(icx - 7.5, icy + 2.5);
+        ctx.closePath();
+        ctx.fill();
+        if (!isMuted) {
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(icx + 2, icy, 4, -Math.PI * 0.34, Math.PI * 0.34);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(icx + 2, icy, 7, -Math.PI * 0.34, Math.PI * 0.34);
+          ctx.stroke();
+        }
+      }
+      if (isMuted) {
+        ctx.beginPath();
+        ctx.moveTo(icx - 9, icy - 7);
+        ctx.lineTo(icx + 9, icy + 7);
+        ctx.lineWidth = 3;
+        ctx.lineCap = "round";
+        ctx.strokeStyle = "#F87171";
+        ctx.stroke();
+      }
+      ctx.restore();
+      outlinedText(
+        ctx,
+        kind === "bgm" ? "音乐" : "音效",
+        rect.x + rect.w / 2,
+        rect.y + 39,
+        font(900, 11.5),
+        isMuted ? "#CBD5E1" : COLORS.white,
+        OUTLINE,
+        2.5
+      );
+    };
+
+    drawAudioLobbyButton(bgmButton, "bgm", vm.bgmMuted === true, vm.hoveredButton === "bgm");
+    drawAudioLobbyButton(sfxButton, "sfx", vm.sfxMuted === true, vm.hoveredButton === "sfx");
+
     // 右下角「存档备份」紧凑按钮（iOS PWA 防丢保护）
     const backupHovered = vm.hoveredButton === "backup";
     if (backupHovered) {
@@ -1785,6 +1889,8 @@ export function drawStartMenu(
     stageSelectButton,
     elementPoolButton,
     backupButton,
+    bgmButton,
+    sfxButton,
     starterCards,
   };
 }

@@ -3,7 +3,7 @@
  * - HTML / JS / CSS / 清单 JSON 采用 Network-First，避免本地刷新或发版后吃到旧构建；
  * - PNG / WOFF2 等静态资源采用 Cache-First + 后台更新，兼顾加载速度与离线可用。
  */
-const CACHE_NAME = "pokespin-v1.2.1";
+const CACHE_NAME = "pokespin-v1.2.2";
 const CORE_SHELL = [
   "./",
   "./index.html",

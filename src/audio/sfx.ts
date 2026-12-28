@@ -75,6 +75,8 @@ export interface SfxPlayer {
   getVolume(): number;
   /** 当前环境是否具备 Web Audio 能力 */
   isSupported(): boolean;
+  /** 获取底层共享 AudioContext（可供 BGM 复用；不支持或已销毁返回 null） */
+  getContext(): AudioContext | null;
   /** 关闭 AudioContext 并释放缓存；之后所有调用均为空操作 */
   dispose(): void;
 }
@@ -650,6 +652,7 @@ export function createSfxPlayer(options: SfxOptions = {}): SfxPlayer {
     setVolume,
     getVolume: (): number => volume,
     isSupported: (): boolean => getAudioContextCtor() !== null,
+    getContext: (): AudioContext | null => (alive ? ensureContext() : null),
     dispose
   };
 }

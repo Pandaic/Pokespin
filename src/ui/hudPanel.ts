@@ -791,8 +791,10 @@ export interface HudTopOptions {
   maxBaseHp: number;
   phase: GamePhase;
   paused?: boolean;
-  /** 音效是否处于静音状态（仅影响右上角静音按钮图标） */
+  /** 音效是否处于静音状态（仅影响右上角音效静音按钮图标） */
   muted?: boolean;
+  /** 背景音乐是否处于静音状态（仅影响右上角 BGM 按钮图标） */
+  bgmMuted?: boolean;
   /** 本波已转次数（显示在波次标题下方） */
   spinsThisWave?: number;
   /** 呼吸 / 低血量心跳用累计时间（秒） */
@@ -804,6 +806,8 @@ export interface TopHudHitBoxes {
   bar: HudRect;
   /** 暂停 / 继续按钮（始终可点击） */
   pauseButton: HudRect;
+  /** 背景音乐开关按钮 */
+  bgmButton: HudRect;
   /** 静音 / 取消静音按钮 */
   muteButton: HudRect;
   /** 重开一局按钮 */
@@ -968,7 +972,7 @@ export function drawHudTopBar(ctx: Ctx, options: HudTopOptions): HudTopHitRects 
     ctx.restore();
 
     // ---- 关卡进度（≤12 波圆点；>12 波紧凑像素进度条 + 每 5 波里程碑刻度） ----
-    const progressX = x + 832;
+    const progressX = x + 810;
     ctx.save();
     ctx.font = font(800, 11.5);
     ctx.textAlign = "left";
@@ -985,7 +989,7 @@ export function drawHudTopBar(ctx: Ctx, options: HudTopOptions): HudTopHitRects 
     );
     ctx.restore();
     if (totalWaves > 12) {
-      const barW = 152;
+      const barW = 144;
       const barH = 12;
       const barY = y + 37;
       const ratio = clamp(options.waveNumber / Math.max(1, totalWaves), 0, 1);
@@ -1007,7 +1011,7 @@ export function drawHudTopBar(ctx: Ctx, options: HudTopOptions): HudTopHitRects 
       }
     } else {
       const dotCount = Math.min(12, totalWaves);
-      const dotStep = dotCount > 10 ? 12.5 : 15;
+      const dotStep = dotCount > 10 ? 11.5 : 13.5;
       for (let i = 0; i < dotCount; i += 1) {
         const cx = progressX + 5 + i * dotStep;
         const cy = y + 43;
@@ -1027,7 +1031,7 @@ export function drawHudTopBar(ctx: Ctx, options: HudTopOptions): HudTopHitRects 
     const style = paused
       ? { label: "已暂停", bg: "#64748B", fg: COLORS.white }
       : PHASE_STYLE[options.phase];
-    const phaseChip: HudRect = { x: x + 1002, y: y + 16, w: 104, h: 32 };
+    const phaseChip: HudRect = { x: x + 966, y: y + 16, w: 96, h: 32 };
     fillRoundRect(ctx, phaseChip.x, phaseChip.y, phaseChip.w, phaseChip.h, 16, style.bg, 3.2);
     if (options.phase === "battle" && !paused) {
       const dotPulse = 0.55 + 0.45 * Math.sin(timeSec * 6);
@@ -1047,10 +1051,12 @@ export function drawHudTopBar(ctx: Ctx, options: HudTopOptions): HudTopHitRects 
     ctx.fillText(phaseLabel, phaseTextX, phaseChip.y + phaseChip.h / 2 + 0.5);
     ctx.restore();
 
-    // ---- 右上角三个按钮：暂停 / 静音 / 重开（40×40，间距 6）----
+    // ---- 右上角四个按钮：暂停 / BGM / 音效 / 重开（38×40，间距 6）----
     const pausedNow = options.paused === true;
+    const bgmMutedNow = options.bgmMuted === true;
     const mutedNow = options.muted === true;
-    const pauseButton: HudRect = { x: x + 1114, y: y + 12, w: 38, h: 40 };
+    const pauseButton: HudRect = { x: x + 1070, y: y + 12, w: 38, h: 40 };
+    const bgmButton: HudRect = { x: x + 1114, y: y + 12, w: 38, h: 40 };
     const muteButton: HudRect = { x: x + 1158, y: y + 12, w: 38, h: 40 };
     const restartButton: HudRect = { x: x + 1202, y: y + 12, w: 38, h: 40 };
 
@@ -1092,6 +1098,44 @@ export function drawHudTopBar(ctx: Ctx, options: HudTopOptions): HudTopHitRects 
       // 暂停双竖条
       fillRoundRect(ctx, pcx - 8.5, pcy - 9, 6, 18, 3, COLORS.ink);
       fillRoundRect(ctx, pcx + 2.5, pcy - 9, 6, 18, 3, COLORS.ink);
+    }
+    ctx.restore();
+
+    // 背景音乐（双八分音符 + 静音斜杠）
+    drawButtonPlate(bgmButton, bgmMutedNow);
+    const bcx = bgmButton.x + bgmButton.w / 2;
+    const bcy = bgmButton.y + bgmButton.h / 2;
+    ctx.save();
+    ctx.fillStyle = COLORS.ink;
+    ctx.strokeStyle = COLORS.ink;
+    // 左/右符头
+    ctx.beginPath();
+    ctx.ellipse(bcx - 5.5, bcy + 6, 4.2, 3.2, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(bcx + 5.5, bcy + 4, 4.2, 3.2, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+    // 符干 + 横梁
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(bcx - 2, bcy + 5.5);
+    ctx.lineTo(bcx - 2, bcy - 8.5);
+    ctx.lineTo(bcx + 9, bcy - 10.5);
+    ctx.lineTo(bcx + 9, bcy + 3.5);
+    ctx.stroke();
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(bcx - 2, bcy - 8.5);
+    ctx.lineTo(bcx + 9, bcy - 10.5);
+    ctx.stroke();
+    if (bgmMutedNow) {
+      ctx.beginPath();
+      ctx.moveTo(bcx - 10, bcy - 9);
+      ctx.lineTo(bcx + 11, bcy + 9);
+      ctx.lineWidth = 3.4;
+      ctx.strokeStyle = COLORS.crimson;
+      ctx.lineCap = "round";
+      ctx.stroke();
     }
     ctx.restore();
 
@@ -1165,10 +1209,11 @@ export function drawHudTopBar(ctx: Ctx, options: HudTopOptions): HudTopHitRects 
 
   return {
     bar,
-    pauseButton: { x: x + 1114, y: y + 12, w: 38, h: 40 },
+    pauseButton: { x: x + 1070, y: y + 12, w: 38, h: 40 },
+    bgmButton: { x: x + 1114, y: y + 12, w: 38, h: 40 },
     muteButton: { x: x + 1158, y: y + 12, w: 38, h: 40 },
     restartButton: { x: x + 1202, y: y + 12, w: 38, h: 40 },
-    phaseChip: { x: x + 1002, y: y + 16, w: 104, h: 32 },
+    phaseChip: { x: x + 966, y: y + 16, w: 96, h: 32 },
     goldChip: { x: x + 640, y: y + 12, w: 150, h: 40 }
   };
 }
