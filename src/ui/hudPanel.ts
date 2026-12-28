@@ -959,7 +959,7 @@ export function drawHudTopBar(ctx: Ctx, options: HudTopOptions): HudTopHitRects 
     }
 
     // ---- 宝可币 ----
-    const goldChip: HudRect = { x: x + 640, y: y + 12, w: 150, h: 40 };
+    const goldChip: HudRect = { x: x + 636, y: y + 12, w: 136, h: 40 };
     fillRoundRect(ctx, goldChip.x + 1, goldChip.y + 3, goldChip.w, goldChip.h, 20, "rgba(27, 18, 24, 0.16)");
     fillRoundRect(ctx, goldChip.x, goldChip.y, goldChip.w, goldChip.h, 20, COLORS.parchmentLight, 3.4);
     drawCoinIcon(ctx, goldChip.x + 25, goldChip.y + 20, 14);
@@ -968,11 +968,11 @@ export function drawHudTopBar(ctx: Ctx, options: HudTopOptions): HudTopHitRects 
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.fillStyle = COLORS.ink;
-    ctx.fillText(fitText(ctx, String(Math.max(0, Math.floor(options.gold))), 92), goldChip.x + 48, goldChip.y + 21);
+    ctx.fillText(fitText(ctx, String(Math.max(0, Math.floor(options.gold))), 80), goldChip.x + 48, goldChip.y + 21);
     ctx.restore();
 
     // ---- 关卡进度（≤12 波圆点；>12 波紧凑像素进度条 + 每 5 波里程碑刻度） ----
-    const progressX = x + 810;
+    const progressX = x + 786;
     ctx.save();
     ctx.font = font(800, 11.5);
     ctx.textAlign = "left";
@@ -989,7 +989,7 @@ export function drawHudTopBar(ctx: Ctx, options: HudTopOptions): HudTopHitRects 
     );
     ctx.restore();
     if (totalWaves > 12) {
-      const barW = 144;
+      const barW = 148;
       const barH = 12;
       const barY = y + 37;
       const ratio = clamp(options.waveNumber / Math.max(1, totalWaves), 0, 1);
@@ -1011,7 +1011,7 @@ export function drawHudTopBar(ctx: Ctx, options: HudTopOptions): HudTopHitRects 
       }
     } else {
       const dotCount = Math.min(12, totalWaves);
-      const dotStep = dotCount > 10 ? 11.5 : 13.5;
+      const dotStep = dotCount > 10 ? 12 : 14;
       for (let i = 0; i < dotCount; i += 1) {
         const cx = progressX + 5 + i * dotStep;
         const cy = y + 43;
@@ -1031,22 +1031,24 @@ export function drawHudTopBar(ctx: Ctx, options: HudTopOptions): HudTopHitRects 
     const style = paused
       ? { label: "已暂停", bg: "#64748B", fg: COLORS.white }
       : PHASE_STYLE[options.phase];
-    const phaseChip: HudRect = { x: x + 966, y: y + 16, w: 96, h: 32 };
+    const phaseChip: HudRect = { x: x + 948, y: y + 15, w: 110, h: 34 };
     fillRoundRect(ctx, phaseChip.x, phaseChip.y, phaseChip.w, phaseChip.h, 16, style.bg, 3.2);
     if (options.phase === "battle" && !paused) {
       const dotPulse = 0.55 + 0.45 * Math.sin(timeSec * 6);
-      fillCircle(ctx, phaseChip.x + 16, phaseChip.y + 16, 4.2, "rgba(255, 253, 245, " + (0.5 + dotPulse * 0.5).toFixed(2) + ")", 0);
+      fillCircle(ctx, phaseChip.x + 16, phaseChip.y + 17, 4.2, "rgba(255, 253, 245, " + (0.5 + dotPulse * 0.5).toFixed(2) + ")", 0);
     }
     ctx.save();
-    ctx.font = font(800, 12.5);
+    ctx.font = font(900, 13.5);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     const phaseLabel = fitText(ctx, style.label, phaseChip.w - (options.phase === "battle" && !paused ? 26 : 16));
     const phaseTextX = phaseChip.x + phaseChip.w / 2 + (options.phase === "battle" && !paused ? 7 : 0);
-    ctx.lineJoin = "round";
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = "rgba(43, 30, 26, 0.55)";
-    ctx.strokeText(phaseLabel, phaseTextX, phaseChip.y + phaseChip.h / 2 + 0.5);
+    if (style.fg === COLORS.white) {
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = "rgba(43, 30, 26, 0.55)";
+      ctx.strokeText(phaseLabel, phaseTextX, phaseChip.y + phaseChip.h / 2 + 0.5);
+    }
     ctx.fillStyle = style.fg;
     ctx.fillText(phaseLabel, phaseTextX, phaseChip.y + phaseChip.h / 2 + 0.5);
     ctx.restore();
@@ -1213,8 +1215,8 @@ export function drawHudTopBar(ctx: Ctx, options: HudTopOptions): HudTopHitRects 
     bgmButton: { x: x + 1114, y: y + 12, w: 38, h: 40 },
     muteButton: { x: x + 1158, y: y + 12, w: 38, h: 40 },
     restartButton: { x: x + 1202, y: y + 12, w: 38, h: 40 },
-    phaseChip: { x: x + 966, y: y + 16, w: 96, h: 32 },
-    goldChip: { x: x + 640, y: y + 12, w: 150, h: 40 }
+    phaseChip: { x: x + 948, y: y + 15, w: 110, h: 34 },
+    goldChip: { x: x + 636, y: y + 12, w: 136, h: 40 }
   };
 }
 
