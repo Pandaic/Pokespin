@@ -134,6 +134,7 @@
         font-family: monospace;
         font-size: 11px;
         resize: none;
+        word-break: break-all;
         user-select: text;
         -webkit-user-select: text;
       }
@@ -183,9 +184,9 @@
       <div class="backup-card">
         <div class="backup-title">存档备份 / 恢复（防丢保护）</div>
         <div class="backup-desc">
-          iOS 主屏幕应用建议定期复制保存存档码。导入后将覆盖当前星尘、天赋与图鉴进度。
+          iOS 主屏幕应用建议定期保存压缩存档短码（兼容旧版 JSON）。导入后将覆盖当前星尘、天赋与图鉴进度。
         </div>
-        <textarea id="save-backup-textarea" spellcheck="false" placeholder="在此粘贴存档码…"></textarea>
+        <textarea id="save-backup-textarea" spellcheck="false" placeholder="在此粘贴 PS1: 压缩短码或旧版 JSON 存档…"></textarea>
         <div id="save-backup-status" class="backup-status"></div>
         <div class="backup-actions">
           <button id="save-backup-copy" type="button" class="backup-btn backup-btn-primary">复制存档码</button>

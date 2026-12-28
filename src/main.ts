@@ -199,8 +199,8 @@ import { ELECTRIC_PSYCHIC_ENEMY_SKILLS } from "./render/skillsElectricPsychicEne
 import { NEW_ENEMY_SKILLS } from "./render/skillsNewEnemies";
 import { NEW_ALLY_SKILLS } from "./render/skillsNewAllies";
 import {
-  exportMetaSaveJson,
-  importMetaSaveJson,
+  exportMetaSaveCode,
+  importMetaSaveCode,
   loadMetaSave,
   persistMetaSave,
 } from "./storage/saveStore";
@@ -5930,8 +5930,9 @@ function openSaveBackupModal(app: AppState): void {
   const ta = document.getElementById("save-backup-textarea") as HTMLTextAreaElement | null;
   const status = document.getElementById("save-backup-status");
   if (!modal || !ta) return;
-  ta.value = exportMetaSaveJson(app.metaSave);
-  if (status) status.textContent = "已生成当前存档码，可复制保存或粘贴旧存档码导入。";
+  const code = exportMetaSaveCode(app.metaSave);
+  ta.value = code;
+  if (status) status.textContent = `已生成压缩存档短码（${code.length} 字），可直接复制或粘贴旧版 JSON 导入。`;
   modal.classList.add("open");
 }
 
@@ -5955,24 +5956,24 @@ function wireSaveBackupModal(app: AppState): void {
   btnClose.addEventListener("click", close);
 
   btnCopy.addEventListener("click", () => {
-    const code = exportMetaSaveJson(app.metaSave);
+    const code = exportMetaSaveCode(app.metaSave);
     ta.value = code;
     if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
       navigator.clipboard
         .writeText(code)
         .then(() => {
-          if (status) status.textContent = "已复制到剪贴板！请粘贴到备忘录保存。";
+          if (status) status.textContent = `已复制压缩短码（${code.length} 字）！可发微信文件传输助手或粘贴到备忘录。`;
           app.sfx.play("ui_confirm");
         })
         .catch(() => {
           ta.focus();
           ta.select();
-          if (status) status.textContent = "已全选存档码，请长按/Ctrl+C 手动复制。";
+          if (status) status.textContent = `已全选压缩短码（${code.length} 字），请长按/Ctrl+C 手动复制。`;
         });
     } else {
       ta.focus();
       ta.select();
-      if (status) status.textContent = "已全选存档码，请长按/Ctrl+C 手动复制。";
+      if (status) status.textContent = `已全选压缩短码（${code.length} 字），请长按/Ctrl+C 手动复制。`;
     }
   });
 
@@ -5983,7 +5984,7 @@ function wireSaveBackupModal(app: AppState): void {
       app.sfx.play("error");
       return;
     }
-    const imported = importMetaSaveJson(raw);
+    const imported = importMetaSaveCode(raw);
     if (!imported) {
       if (status) status.textContent = "存档码格式无效或已损坏，未覆盖当前进度。";
       app.sfx.play("error");
